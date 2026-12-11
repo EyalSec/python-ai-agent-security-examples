@@ -40,7 +40,7 @@ def test_hypothesis_property_fails_on_the_pickle_load_with_the_guard_report():
     done = run_recipe("test_pickle_property_hypothesis.py", "vulnerable_app", *GUARD)
     assert done.returncode == 1, done.stdout[-2000:]
     assert "eyalsec-guard blocked deserialization: builtins." in done.stdout
-    assert "pickle.dumps(_Call(" in done.stdout   # the falsifying input Hypothesis prints
+    assert "blob=" in done.stdout   # the falsifying input Hypothesis prints
 
 
 def test_hypothesis_property_passes_on_the_fixed_app():
