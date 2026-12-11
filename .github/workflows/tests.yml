@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [langchain-agent, rag-pipeline, mcp-server, testing]
+        example: [langchain-agent, pydantic-ai, rag-pipeline, mcp-server, testing]
         python: ["3.10", "3.12", "3.14"]
     defaults:
       run:
