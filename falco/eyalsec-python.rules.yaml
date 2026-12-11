@@ -1,0 +1,116 @@
+# Falco companion rules for Python services.
+#
+# Falco (https://falco.org, a CNCF project) sees the process-level effect of an
+# attack on a Python service: a shell or a download tool starting under the
+# interpreter, a connection to the cloud metadata address. These rules alert on
+# that effect. eyalsec-guard and es-python show the Python-level cause of the
+# same moment: the line of code, the tool call and the request data behind it.
+# See README.md in this folder for the two views side by side.
+#
+# The file is self-contained (its macros and lists carry an eyalsec_ prefix),
+# so it loads on its own or after Falco's default rules:
+#
+#   falco -r /etc/falco/falco_rules.yaml -r eyalsec-python.rules.yaml
+#
+# Maintained by EyalSec (https://eyalsec.com), makers of es-python. MIT.
+
+- required_engine_version: 0.57.0
+
+- list: eyalsec_shell_binaries
+  items: [ash, bash, csh, ksh, sh, tcsh, zsh, dash, fish, busybox]
+
+- list: eyalsec_fetch_binaries
+  items: [curl, wget, nc, ncat, netcat, socat, ftp, tftp, scp, sftp]
+
+# Process names of a Python interpreter and of the servers and workers that
+# run on one (a console script's process is named after the script).
+- list: eyalsec_python_process_names
+  items: [
+    python, python3, "python3.9", "python3.10", "python3.11", "python3.12",
+    "python3.13", "python3.14", es-python, gunicorn, uvicorn, hypercorn,
+    daphne, celery, uwsgi, waitress-serve, flask, fastapi, streamlit, mcp
+  ]
+
+# Programs your service starts on purpose. Add yours, for example:
+#   - list: eyalsec_python_allowed_children
+#     items: [git, ffmpeg, convert]
+#     override:
+#       items: append
+- list: eyalsec_python_allowed_children
+  items: []
+
+- macro: eyalsec_spawned_process
+  condition: (evt.type in (execve, execveat))
+
+- macro: eyalsec_parent_is_python
+  condition: >
+    (proc.pname in (eyalsec_python_process_names)
+     or proc.pname startswith "python3."
+     or proc.pexepath contains "/python"
+     or proc.pexepath endswith "/es-python")
+
+- macro: eyalsec_is_python
+  condition: >
+    (proc.name in (eyalsec_python_process_names)
+     or proc.name startswith "python3."
+     or proc.exepath contains "/python"
+     or proc.exepath endswith "/es-python")
+
+- rule: Shell spawned by Python process
+  desc: >
+    A Python interpreter, or a server or worker running on one, started a
+    shell. In a web service, an AI agent or an MCP server this is the
+    process-level effect of command injection (os.system, subprocess with
+    shell=True) or of code injection that reached a command. eyalsec-guard
+    and es-python name the Python line and the input behind it.
+  condition: >
+    eyalsec_spawned_process
+    and proc.name in (eyalsec_shell_binaries)
+    and eyalsec_parent_is_python
+    and not proc.name in (eyalsec_python_allowed_children)
+  output: >
+    Shell spawned by Python process
+    (shell=%proc.name cmdline=%proc.cmdline parent=%proc.pname parent_cmdline=%proc.pcmdline
+    grandparent=%proc.aname[2] cwd=%proc.cwd user=%user.name uid=%user.uid
+    pid=%proc.pid ppid=%proc.ppid)
+  priority: WARNING
+  tags: [eyalsec, python, process, command_injection, mitre_execution, T1059.004]
+
+- rule: Download or network tool spawned by Python process
+  desc: >
+    A Python process started curl, wget, netcat or a similar tool, directly
+    or through a shell it started. Services normally make HTTP requests in
+    process, so this is a common second step after command injection: fetch
+    a payload or open a connection back.
+  condition: >
+    eyalsec_spawned_process
+    and proc.name in (eyalsec_fetch_binaries)
+    and (eyalsec_parent_is_python
+         or (proc.pname in (eyalsec_shell_binaries)
+             and (proc.aname[2] in (eyalsec_python_process_names) or proc.aname[2] startswith "python3.")))
+    and not proc.name in (eyalsec_python_allowed_children)
+  output: >
+    Network tool spawned by Python process
+    (tool=%proc.name cmdline=%proc.cmdline parent=%proc.pname parent_cmdline=%proc.pcmdline
+    grandparent=%proc.aname[2] user=%user.name uid=%user.uid
+    pid=%proc.pid)
+  priority: WARNING
+  tags: [eyalsec, python, process, network, mitre_command_and_control, T1105]
+
+- rule: Python process contacted cloud metadata address
+  desc: >
+    A Python process opened a connection to 169.254.169.254, the instance
+    metadata address of AWS, Azure and Google Cloud. From a web service or an
+    AI agent that fetches URLs this is the process-level effect of SSRF.
+    Disable the rule where your code reads instance metadata on purpose.
+  condition: >
+    evt.type = connect
+    and (fd.typechar = 4 or fd.typechar = 6)
+    and fd.sip = "169.254.169.254"
+    and eyalsec_is_python
+  output: >
+    Python process contacted cloud metadata address
+    (connection=%fd.name process=%proc.name cmdline=%proc.cmdline user=%user.name
+    pid=%proc.pid)
+  priority: WARNING
+  tags: [eyalsec, python, network, ssrf, mitre_credential_access, T1552.005]

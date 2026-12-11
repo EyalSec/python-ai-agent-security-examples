@@ -1,0 +1,2 @@
+langchain-eyalsec[middleware]>=0.1.0
+pytest>=8
