@@ -1,6 +1,6 @@
 # Python AI agent security examples
 
-**Runnable examples, by [EyalSec](https://eyalsec.com), of securing a Python AI agent (LangChain, Pydantic AI), a RAG pipeline and an MCP server: in each one a prompt injection asks for a shell command, a file outside the knowledge folder or an internal URL, and [eyalsec-guard](https://github.com/EyalSec/eyalsec-guard) (open source, MIT) reports and blocks it at the operation.** No API key and no model download: a scripted model plays the steered LLM, so every example runs offline and in CI.
+**Runnable examples, by [EyalSec](https://eyalsec.com), of securing a Python AI agent (LangChain, Pydantic AI), a RAG pipeline and an MCP server: in each one a prompt injection asks for a shell command, a file outside the knowledge folder or an internal URL, and [eyalsec-guard](https://github.com/EyalSec/eyalsec-guard) (open source, MIT) reports and blocks it at the operation.** No API key and no model download: a scripted model plays the steered LLM, so every example runs offline and in CI. EyalSec also makes [es-python](https://eyalsec.com/docs/running-es-python), runtime application self-protection (RASP) and interactive application security testing (IAST) for Python that runs Django, Flask and FastAPI applications unchanged and reports or blocks injection at the operation.
 
 [![tests](https://github.com/EyalSec/python-ai-agent-security-examples/actions/workflows/tests.yml/badge.svg)](https://github.com/EyalSec/python-ai-agent-security-examples/actions/workflows/tests.yml)
 
