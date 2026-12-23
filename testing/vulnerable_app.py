@@ -22,7 +22,10 @@ def item(item_id: int) -> dict:
 @app.get("/disk")
 def disk(folder: str = "reports") -> dict:
     # bug: the folder name goes into a shell command line
-    done = subprocess.run(f"du -s {folder}", shell=True, capture_output=True, text=True)
+    try:
+        done = subprocess.run(f"du -s {folder}", shell=True, capture_output=True, text=True)
+    except ValueError:  # a name with a NUL byte cannot be passed to a program
+        return {"folder": folder, "usage": None}
     return {"folder": folder, "usage": done.stdout.split("\t")[0] if done.stdout else None}
 
 
