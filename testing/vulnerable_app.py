@@ -23,8 +23,8 @@ def item(item_id: int) -> dict:
 def disk(folder: str = "reports") -> dict:
     # bug: the folder name goes into a shell command line
     try:
-        done = subprocess.run(f"du -s {folder}", shell=True, capture_output=True, text=True)
-    except ValueError:  # a name with a NUL byte cannot be passed to a program
+        done = subprocess.run(f"du -s {folder}", shell=True, capture_output=True, text=True, timeout=3)
+    except (ValueError, subprocess.TimeoutExpired):  # a NUL byte in the name, or a very large folder
         return {"folder": folder, "usage": None}
     return {"folder": folder, "usage": done.stdout.split("\t")[0] if done.stdout else None}
 
