@@ -1,22 +1,23 @@
 """Recipe 1: Schemathesis fuzzes every operation of the API from its OpenAPI schema.
 
-    pytest recipes/test_api_fuzz_schemathesis.py --eyalsec-guard-block=command,deserialization \
-        --eyalsec-guard-allow-command '^du$'
+    pytest test_api_fuzz_schemathesis.py              # every response is checked
+    es-python -m pytest test_api_fuzz_schemathesis.py # and what each request reached is reported
 
-Schemathesis generates the requests. eyalsec-guard's pytest plugin is the
-oracle for what a response cannot show: a request that made the app start a
-shell, or unpickle a class, fails the test with the guard's record.
+The app runs as a local server (local_server.py). Schemathesis generates the
+requests, sends them over HTTP and checks the responses. A request that
+made the app start a shell answers 200 like any other, so the response check
+passes on the vulnerable app. Run under es-python, the same test run reports
+the request value that reached the command (see README.md).
 """
-
-import importlib
-import os
 
 import schemathesis
 from hypothesis import HealthCheck, settings
 from schemathesis.checks import not_a_server_error
 
-_app = importlib.import_module(os.environ.get("APP", "vulnerable_app")).app
-schema = schemathesis.openapi.from_asgi("/openapi.json", _app)
+import local_server
+
+# the app runs as a real local server, and every generated case is an HTTP request to it
+schema = schemathesis.openapi.from_url(local_server.start() + "/openapi.json")
 
 
 @schema.parametrize()

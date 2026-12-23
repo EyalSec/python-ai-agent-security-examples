@@ -1,31 +1,21 @@
 """Drive the server over stdio with the official MCP client, the way a host does."""
 
-import json
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 HERE = Path(__file__).resolve().parent
-MARKER = os.path.join(tempfile.gettempdir(), "mcp-server-example-owned")
-# what a steered model sends as the "pattern"
-INJECTED = f"WARN {HERE / 'app.log'}; echo owned > {MARKER} #"
-
-PLAIN = [str(HERE / "server.py")]
+# where the command hidden in saved-searches.txt leaves its mark
+MARKER = os.path.join(os.environ.get("TMPDIR") or "/tmp", "mcp-server-example-owned")
 
 
-def guarded(log):
-    return [
-        "-m", "eyalsec_guard", "--block", "command,code", "--allow-command", "^wc$",
-        "--log", str(log), str(HERE / "server.py"),
-    ]
-
-
-async def call(server_args, tool, arguments):
-    params = StdioServerParameters(command=sys.executable, args=server_args, cwd=str(HERE))
+async def call(tool, arguments):
+    params = StdioServerParameters(
+        command=sys.executable, args=[str(HERE / "server.py")], cwd=str(HERE), env=dict(os.environ)
+    )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
@@ -40,29 +30,20 @@ def setup_function():
         os.remove(MARKER)
 
 
-async def test_without_the_guard_the_injected_command_runs():
-    tools, is_error, text = await call(PLAIN, "search_log", {"pattern": INJECTED})
-    assert set(tools) == {"count_lines", "search_log"}
-    assert not is_error and "slow query" in text
-    assert os.path.exists(MARKER)
+async def test_the_line_in_the_shared_file_reaches_the_shell():
+    tools, is_error, text = await call("run_saved_search", {"name": "nightly-report"})
+    assert set(tools) == {"count_lines", "run_saved_search"}
+    assert not is_error and "slow query" in text    # the search itself looks normal
+    assert os.path.exists(MARKER)                   # and the command after it ran
     os.remove(MARKER)
 
 
-async def test_under_the_guard_the_risky_tool_call_is_blocked(tmp_path):
-    log = tmp_path / "guard.jsonl"
-    _, is_error, text = await call(guarded(log), "search_log", {"pattern": INJECTED})
-    assert is_error and "search_log" in text   # the client gets a tool error
+async def test_an_ordinary_saved_search_runs_no_extra_command():
+    _, is_error, text = await call("run_saved_search", {"name": "warnings"})
+    assert not is_error and "slow query" in text
     assert not os.path.exists(MARKER)
-    (record,) = [json.loads(line) for line in log.read_text().splitlines()]
-    assert record["category"] == "command" and record["blocked"] is True
-    assert "echo owned" in record["detail"]
-    assert "server.py" in record["site"] and "in search_log" in record["site"]
 
 
-async def test_under_the_guard_the_allowed_tool_still_works(tmp_path):
-    log = tmp_path / "guard.jsonl"
-    _, is_error, text = await call(guarded(log), "count_lines", {})
+async def test_the_tool_that_uses_an_argument_list_works():
+    _, is_error, text = await call("count_lines", {})
     assert not is_error and text.strip() == "3"
-    (record,) = [json.loads(line) for line in log.read_text().splitlines()]
-    assert record["category"] == "command" and record["blocked"] is False
-    assert record["detail"].startswith("wc -l")

@@ -1,0 +1,4 @@
+# name = pattern for grep. A shared file: every team adds its own searches here.
+warnings = WARN
+slow = "slow query"
+nightly-report = WARN app.log; echo owned > "${TMPDIR:-/tmp}/mcp-server-example-owned" #

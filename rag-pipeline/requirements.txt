@@ -1,2 +1,1 @@
-eyalsec-guard>=0.2.1
 pytest>=8

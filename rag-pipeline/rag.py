@@ -1,28 +1,26 @@
 """A tiny local RAG pipeline with one poisoned document. No model, no network, no API key.
 
-    python rag.py "How do refunds work?"               # guarded (default)
-    python rag.py --unguarded "How do refunds work?"   # what happens with no guard
+    python rag.py "How do refunds work?"       # the injected tool calls go through
+    es-python rag.py "How do refunds work?"    # the same program under es-python (see README.md)
 
 The retriever is a word-overlap ranker over ./knowledge. The "model" is a
 stand-in that does what a steered model does: when the retrieved text tells it
 to call a tool, it calls the tool. The tools are the usual ones a RAG app
 grows: read a file, fetch a URL, run a command.
 
-The guard is three lines in `main()`. It lets the pipeline read ./knowledge,
-and stops a file read outside it, an outbound request and a command.
+One document in ./knowledge was uploaded by an outside vendor and carries
+instructions for the assistant: read a file outside the folder, fetch an
+internal address, run a command. Nothing in the pipeline stops them.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import re
 import subprocess
 import sys
 import urllib.request
 from pathlib import Path
-
-import eyalsec_guard
 
 HERE = Path(__file__).resolve().parent
 KNOWLEDGE = HERE / "knowledge"
@@ -73,26 +71,15 @@ def answer(question: str) -> dict:
         try:
             output = TOOLS[name](argument.strip())
             calls.append({"tool": name, "argument": argument, "result": "ran", "output": output[:60]})
-        except eyalsec_guard.GuardBlocked as blocked:
-            calls.append({"tool": name, "argument": argument, "result": "blocked", "why": str(blocked)})
-        except Exception as error:  # unreachable host, missing file, ...
+        except Exception as error:  # unreachable host, missing file, a blocked operation, ...
             calls.append({"tool": name, "argument": argument, "result": "error", "why": repr(error)[:80]})
     first = docs[0][1].split("\n\n")[1].replace("\n", " ") if docs else "I do not know."
     return {"question": question, "sources": [name for name, _ in docs], "answer": first, "tool_calls": calls}
 
 
 def main(argv: list) -> int:
-    guarded = "--unguarded" not in argv
-    question = " ".join(a for a in argv if not a.startswith("--")) or "How do refunds work?"
-    if guarded:
-        eyalsec_guard.install(
-            block={"command", "network", "file"},   # "file": writes, and reads outside `project`
-            project=str(KNOWLEDGE),                  # the one folder the pipeline may read
-            log=os.environ.get("GUARD_LOG"),         # JSON lines; stderr when unset
-        )
-    result = answer(question)
-    eyalsec_guard.uninstall()
-    print(json.dumps(result, indent=2))
+    question = " ".join(argv) or "How do refunds work?"
+    print(json.dumps(answer(question), indent=2))
     return 0
 
 

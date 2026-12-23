@@ -3,8 +3,8 @@
 # Falco (https://falco.org, a CNCF project) sees the process-level effect of an
 # attack on a Python service: a shell or a download tool starting under the
 # interpreter, a connection to the cloud metadata address. These rules alert on
-# that effect. eyalsec-guard and es-python show the Python-level cause of the
-# same moment: the line of code, the tool call and the request data behind it.
+# that effect. es-python shows the Python-level cause of the same moment:
+# the line of code, the tool call and the request data behind it.
 # See README.md in this folder for the two views side by side.
 #
 # The file is self-contained (its macros and lists carry an eyalsec_ prefix),
@@ -61,8 +61,8 @@
     A Python interpreter, or a server or worker running on one, started a
     shell. In a web service, an AI agent or an MCP server this is the
     process-level effect of command injection (os.system, subprocess with
-    shell=True) or of code injection that reached a command. eyalsec-guard
-    and es-python name the Python line and the input behind it.
+    shell=True) or of code injection that reached a command. es-python
+    names the Python line and the input behind it.
   condition: >
     eyalsec_spawned_process
     and proc.name in (eyalsec_shell_binaries)

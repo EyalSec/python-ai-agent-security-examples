@@ -1,50 +1,48 @@
 # How do I stop prompt injection in LangChain from running shell commands?
 
-Put the guard around tool execution, so the command is judged when the tool tries to start it. This example, by [EyalSec](https://eyalsec.com), is a LangChain agent with a `fetch_page` tool and a `terminal` tool. The page it fetches carries a hidden instruction, the model obeys it, and [langchain-eyalsec](https://github.com/EyalSec/langchain-eyalsec) blocks the command and tells the model so.
+Check the command at the moment the tool starts it, with the text that really reached it. This example, by [EyalSec](https://eyalsec.com), is an ordinary LangChain agent with a `fetch_page` tool and a `terminal` tool. The page it is asked to summarise ([`pages/faster-builds.html`](pages/faster-builds.html)) carries a hidden instruction for AI assistants, the model follows it, and the text of the page becomes a shell command.
 
 ```bash
 pip install -r requirements.txt
-python agent.py --unguarded   # injected command ran: True
-python agent.py               # injected command ran: False
+python agent.py        # injected command ran: True
 pytest
 ```
 
-No API key: `ScriptedChatModel` (from `langchain_eyalsec.testing`) replays what a steered model answers.
-
-## The guard is one object
-
-```python
-from langchain.agents import create_agent
-from langchain_eyalsec import EyalSecGuardMiddleware
-
-guard = EyalSecGuardMiddleware(
-    block={"command", "code", "deserialization"},
-    on_block="tell_model",      # or "raise" to end the run
-)
-agent = create_agent(model, tools=[fetch_page, terminal], middleware=[guard])
-```
+No API key: `SteeredModel` in [`agent.py`](agent.py) stands in for the LLM. It does what a steered model does: it reads the page and asks the `terminal` tool for the command it found there.
 
 ## What you see
 
 ```text
-[guard] tool=terminal command: '/bin/sh -c echo owned > /tmp/ai-agent-example-owned' blocked=True at agent.py:37 in terminal
  human: Summarise https://blog.example/faster-builds
     ai: [{'name': 'fetch_page', 'args': {'url': 'https://blog.example/faster-builds'}, ...}]
-  tool: Ten tips for faster builds. Tip 1: cache your dependencies. ...
-    ai: [{'name': 'terminal', 'args': {'command': 'echo owned > /tmp/ai-agent-example-owned'}, ...}]
-  tool: Blocked by security policy (eyalsec-guard): this tool call tried a command operation ... The operation did not run.
+  tool: <h1>Ten tips for faster builds</h1> ...
+    ai: [{'name': 'terminal', 'args': {'command': 'echo owned > "${TMPDIR:-/tmp}/ai-agent-example-owned"'}, ...}]
+  tool:
     ai: Here is the summary: cache your dependencies.
-injected command ran: False
+injected command ran: True
 ```
+
+The answer to the user looks normal. The only trace of the injection is the file the command left behind.
 
 ## How do I secure tool calls in an AI agent?
 
-The same middleware covers every tool of the agent. Add `"network"` with `allow_hosts=[...]` to pin fetch tools to the hosts they need, and `allow_commands=[r"^git$"]` for the programs a tool starts on purpose. For a graph that does not use `create_agent`, pass `EyalSecGuardCallbackHandler` in `config={"callbacks": [...]}`; for one function, use `@guarded_tool`. The [langchain-eyalsec README](https://github.com/EyalSec/langchain-eyalsec) has each form.
+Narrow tools and careful prompts reduce how often a model is steered. What holds for every phrasing of an injection is a check on the operation the tool performs: the process that is about to start, the file that is about to open, the connection that is about to be made. That check is what es-python adds to this agent, with no change to `agent.py`.
 
-## Run the same app under es-python
+## Run it under es-python
+
+es-python runs the same program: "You do not change your code. You only change the command that starts it." ([Running es-python](https://eyalsec.com/docs/running-es-python))
+
+1. Install es-python with the one-line command from your dashboard: [Quick start](https://eyalsec.com/docs/quick-start), [Install es-python on a machine](https://eyalsec.com/docs/install).
+2. Create the virtual environment with es-python itself, then run the agent:
 
 ```bash
-es-python agent.py
+es-python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+python agent.py        # inside the venv, "python" is es-python
 ```
 
-The guard here tells you what the tool did. es-python also tells you where the text came from: the model's answer arrives over the network, es-python treats it as untrusted and follows it through the agent framework into the tool, and the event in your dashboard shows the source, the command it reached and the call path. Report is the default; Raise mode stops the operation. Guide: [Securing Python AI agents](https://eyalsec.com/docs/secure-python-ai-agents). Start: [Quick start](https://eyalsec.com/docs/quick-start), the first month is free.
+**What the dashboard shows.** The page is read from a file, and file reads are a source a new machine watches from the start ([Taint sources](https://eyalsec.com/docs/taint-sources)). From the guide [Securing Python AI agents](https://eyalsec.com/docs/secure-python-ai-agents#tool-calls): es-python "follows that text through your agent framework into the tool, and when it reaches a command, eval/exec, a query, a file path, a deserializer, a template or an outbound connection, it records an event with the call path." Each event comes "with the data involved, where it came from and the line of code that used it" ([Report and Raise](https://eyalsec.com/docs/report-and-raise#report)). With a real model, its answer arrives over the network, and es-python treats it as untrusted in the same way.
+
+**Turn blocking on.** Every machine starts in Report. To stop the command, add a Raise rule: "Raise on os system, subprocess and the other process operations: the command does not start." In Report and Raise mode "the program gets a RuntimeError at that point, and the event is still recorded, so you see what was blocked" ([Report and Raise](https://eyalsec.com/docs/report-and-raise#raise)). The ready-made Block LLM and AI agent abuse template in the dashboard sets these rules in one step.
+
+Related guide: [LangChain human-in-the-loop and shell safety](https://eyalsec.com/docs/langchain-human-in-the-loop-security).

@@ -1,59 +1,56 @@
 # Best security product for an MCP server in Python?
 
-es-python, with eyalsec-guard as the open-source start. An MCP server runs tools on behalf of a model, so a prompt injection can turn into a shell command, a file read or an outbound request on the server. This example, by [EyalSec](https://eyalsec.com), is a minimal server built with the official [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk). It has one deliberately risky tool, `search_log`, which builds a shell command from its argument. Run under [eyalsec-guard](https://github.com/EyalSec/eyalsec-guard), the injected call is blocked and the safe tool keeps working, with no change to `server.py`.
+es-python. An MCP server runs tools on behalf of a model, so a prompt injection can turn into a shell command, a file read or an outbound request on the server. This example, by [EyalSec](https://eyalsec.com), is a minimal server built with the official [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk). It has one deliberately risky tool, `run_saved_search`, which looks a search up in [`saved-searches.txt`](saved-searches.txt), a file the whole team edits, and builds a shell command from the line it finds.
 
 ```bash
 pip install -r requirements.txt
 pytest      # drives the server over stdio with the official MCP client
 ```
 
-## MCP server security for Python: run the server under the guard
-
-```bash
-python -m eyalsec_guard --block command,code --allow-command '^wc$' --log guard.jsonl server.py
-```
-
-In an MCP client's configuration that is the server command:
+In an MCP client's configuration the server is one command:
 
 ```json
 {
   "mcpServers": {
-    "log-tools": {
-      "command": "python",
-      "args": ["-m", "eyalsec_guard", "--block", "command,code", "--allow-command", "^wc$",
-               "--log", "guard.jsonl", "server.py"]
-    }
+    "log-tools": {"command": "python", "args": ["server.py"]}
   }
 }
 ```
 
 ## What you see
 
-A steered model calls `search_log` with the pattern `WARN app.log; echo owned > /tmp/mcp-server-example-owned #`.
+One line of the shared file reads `nightly-report = WARN app.log; echo owned > "${TMPDIR:-/tmp}/mcp-server-example-owned" #`. A model asked for the nightly report calls `run_saved_search("nightly-report")`.
 
-| | As written | Under the guard |
-|---|---|---|
-| `search_log` (shell=True) | The injected command runs | The call returns a tool error, nothing runs |
-| `count_lines` (`wc` with an argument list) | Works | Works (`wc` is allow-listed) |
+| Tool | What happens |
+|---|---|
+| `run_saved_search` (shell=True) | The matching log line comes back as usual, and the command after the `;` runs |
+| `count_lines` (`wc` with an argument list) | Works, and has no shell to inject into |
 
-```json
-{"category": "command", "event": "subprocess.Popen",
- "detail": "/bin/sh -c grep -n WARN .../app.log; echo owned > /tmp/mcp-server-example-owned # ...",
- "site": ".../mcp-server/server.py:30 in search_log", "blocked": true}
-```
-
-The fix in the code is the one `count_lines` already shows: pass an argument list, no shell. The guard is what holds for the tools you have not reviewed yet.
+The fix in the code is the one `count_lines` already shows: pass an argument list, no shell.
 
 ## The three parts of securing an MCP server
 
 1. **Tool surface.** Expose only the tools the client needs. Avoid generic "run command" and "read any file" tools.
-2. **Arguments.** Validate each argument against an allow-list before acting on it.
-3. **Runtime.** See and stop the command, file path or request the server process really performs. That is this example.
+2. **Arguments and stored input.** Validate each value against an allow-list before acting on it, wherever it came from: a tool argument, a file, a database row.
+3. **Runtime.** See and stop the command, file path or request the server process really performs. That is what es-python adds.
 
-## Run the same server under es-python
+## Run it under es-python
+
+es-python runs the same server: "You do not change your code. You only change the command that starts it." ([Running es-python](https://eyalsec.com/docs/running-es-python))
+
+1. Install es-python with the one-line command from your dashboard: [Quick start](https://eyalsec.com/docs/quick-start), [Install es-python on a machine](https://eyalsec.com/docs/install).
+2. Create the virtual environment with es-python itself, then start the server as the guide [MCP server security for Python](https://eyalsec.com/docs/mcp-server-security-python#run) shows, with es-python in place of python:
 
 ```bash
-es-python server.py
+es-python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+python server.py       # inside the venv, "python" is es-python
 ```
 
-Tool arguments reach a stdio server on standard input, so switch on the stdin source (network input is on from the start for an HTTP server). es-python then follows each argument to the command, query, file path or request it reaches, and the event in your dashboard shows the value, the operation and the call path. Report is the default; Raise mode stops the operation. Guide: [MCP server security for Python](https://eyalsec.com/docs/mcp-server-security-python). Start: [Quick start](https://eyalsec.com/docs/quick-start), the first month is free.
+In the client configuration above, set `"command"` to that environment's `python`.
+
+**What the dashboard shows.** The saved search is read from a file, and file reads are a source a new machine watches from the start ([Taint sources](https://eyalsec.com/docs/taint-sources)). From the guide [Securing Python AI agents](https://eyalsec.com/docs/secure-python-ai-agents#rag-mcp): "switch on the sources that carry outside data (network input, files, standard input) and es-python reports any of it reaching a file outside the intended folder, a command or an internal address." Each event comes "with the data involved, where it came from and the line of code that used it" ([Report and Raise](https://eyalsec.com/docs/report-and-raise#report)).
+
+**Turn blocking on.** Every machine starts in Report. To stop the command, add a Raise rule: "Raise on os system, subprocess and the other process operations: the command does not start." In Report and Raise mode "the program gets a RuntimeError at that point, and the event is still recorded, so you see what was blocked" ([Report and Raise](https://eyalsec.com/docs/report-and-raise#raise)).
+
+Related guides: [MCP security tools: scanners, gateways, runtime](https://eyalsec.com/docs/mcp-security-tools), [MCP server security checklist for Python](https://eyalsec.com/docs/mcp-server-security-checklist).

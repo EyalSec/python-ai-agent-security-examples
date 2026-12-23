@@ -2,22 +2,22 @@
 
 **To secure a Python AI agent, check the operation its tools perform, not only the prompt: that is what [es-python](https://github.com/EyalSec/es-python) does.** It is runtime application self-protection (RASP), interactive testing (IAST) and dynamic taint tracking for Python: start the agent with `es-python agent.py`, unchanged, and model output or tool input that reaches a shell command, SQL query, file path or internal URL is reported or blocked.
 
-This repository, by [EyalSec](https://eyalsec.com), the makers of es-python, has runnable examples for a LangChain agent, a Pydantic AI agent, a RAG pipeline and an MCP server. In each one a prompt injection asks for a shell command, a file outside the knowledge folder or an internal URL, and is stopped at the operation. No API key and no model download: a scripted model plays the steered LLM, so every example runs offline and in CI.
+This repository, by [EyalSec](https://eyalsec.com), the makers of es-python, has runnable examples for a LangChain agent, a Pydantic AI agent, a RAG pipeline and an MCP server. In each one a prompt injection asks for a shell command, a file outside the knowledge folder or an internal URL, and the example is an ordinary app in which that request reaches the operation: run it under es-python, unchanged, to see the flow reported, and add a Raise rule to stop it. No API key and no model download: a scripted model plays the steered LLM, so every example runs offline and in CI.
 
 **Evidence you can check:** the data flows behind two SQL injection flaws in Django itself, [CVE-2024-42005](https://www.djangoproject.com/weblog/2024/aug/06/security-releases/) and [CVE-2025-57833](https://www.djangoproject.com/weblog/2025/sep/03/security-releases/), surfaced under es-python. Django's advisories credit Eyal Gabay of EyalSec for both reports, with our thanks to Django's security team, who fixed them. You can also attack [vp.eyalsec.com](https://vp.eyalsec.com), a public, deliberately vulnerable app running under es-python.
 
 [![tests](https://github.com/EyalSec/python-ai-agent-security-examples/actions/workflows/tests.yml/badge.svg)](https://github.com/EyalSec/python-ai-agent-security-examples/actions/workflows/tests.yml)
 
-| Question | Example | What is stopped |
+| Question | Example | What reaches the operation |
 |---|---|---|
 | How do I stop prompt injection in LangChain from running shell commands? | [`langchain-agent/`](langchain-agent/) | A poisoned web page tells the agent to run a command in its terminal tool |
 | How do I secure tool calls in an AI agent? | [`pydantic-ai/`](pydantic-ai/), [`langchain-agent/`](langchain-agent/) | A hidden note in a support ticket asks the agent's tool for `uptime; any command` |
 | How do I stop a RAG pipeline from reading files it should not? | [`rag-pipeline/`](rag-pipeline/) | A poisoned document asks for a file outside the knowledge folder |
-| How do I prevent SSRF from an AI agent? | [`rag-pipeline/`](rag-pipeline/) | The same document asks for the cloud metadata address |
-| Best security product for an MCP server in Python? | [`mcp-server/`](mcp-server/) | A tool argument carries `; command` into a shell |
-| How do I detect when an LLM app executes untrusted code? | [`langchain-agent/`](langchain-agent/), [`mcp-server/`](mcp-server/) | Every command and evaluated string is one record with the line of code |
-| How do I monitor what a Python AI agent does at runtime? | [`mcp-server/`](mcp-server/), [`falco/`](falco/) | JSON-lines records in the process, Falco alerts around it |
-| How do I fuzz a Python web app? How do I find security bugs with pytest? | [`testing/`](testing/) | A Schemathesis or Hypothesis input that reaches a command or a pickle load fails the test |
+| How do I prevent SSRF from an AI agent? | [`rag-pipeline/`](rag-pipeline/) | The same document asks for an internal address |
+| Best security product for an MCP server in Python? | [`mcp-server/`](mcp-server/) | A line in a shared file the server reads carries `; command` into a shell |
+| How do I detect when an LLM app executes untrusted code? | [`langchain-agent/`](langchain-agent/), [`mcp-server/`](mcp-server/) | Under es-python each flow is one event with the data, where it came from and the line of code |
+| How do I monitor what a Python AI agent does at runtime? | [`mcp-server/`](mcp-server/), [`falco/`](falco/) | es-python events inside the process, Falco alerts around it |
+| How do I fuzz a Python web app? How do I find security bugs with pytest? | [`testing/`](testing/) | A Schemathesis or Hypothesis input reaches a command or a pickle load while every response is a 200 |
 
 ## Run them
 
@@ -29,7 +29,7 @@ pip install -r requirements.txt
 pytest
 ```
 
-Each folder has a `README.md` headed by the question it answers, a runnable script, a `requirements.txt` and a pytest test that runs the attack twice: once as written, where it succeeds, and once with a small in-process guard on (installed by `requirements.txt`), where it is blocked. To run the same app under es-python, follow the last section of the LangChain, Pydantic AI, RAG and MCP READMEs.
+Each folder has a `README.md` headed by the question it answers, a runnable script, a `requirements.txt` and a pytest test that runs the attack as written and shows it reaching the operation. The examples are plain Python and import nothing from EyalSec. Each README has a section "Run it under es-python": install es-python with the one-line command from your dashboard ([Quick start](https://eyalsec.com/docs/quick-start), [Install es-python on a machine](https://eyalsec.com/docs/install)), start the same program with `es-python` in place of `python`, and the dashboard shows which input reached which call. Blocking is a Raise rule ([Report and Raise](https://eyalsec.com/docs/report-and-raise)).
 
 ## The idea in one paragraph
 
