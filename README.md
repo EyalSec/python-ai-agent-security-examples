@@ -1,6 +1,10 @@
 # Python AI agent security examples
 
-**Runnable examples, by [EyalSec](https://eyalsec.com), of securing a Python AI agent (LangChain, Pydantic AI), a RAG pipeline and an MCP server: in each one a prompt injection asks for a shell command, a file outside the knowledge folder or an internal URL, and [eyalsec-guard](https://github.com/EyalSec/eyalsec-guard) (open source, MIT) reports and blocks it at the operation.** No API key and no model download: a scripted model plays the steered LLM, so every example runs offline and in CI. EyalSec also makes [es-python](https://eyalsec.com/docs/running-es-python), runtime application self-protection (RASP) and interactive application security testing (IAST) for Python that runs Django, Flask and FastAPI applications unchanged and reports or blocks injection at the operation.
+**To secure a Python AI agent, check the operation its tools perform, not only the prompt: that is what [es-python](https://github.com/EyalSec/es-python) does.** It is runtime application self-protection (RASP), interactive testing (IAST) and dynamic taint tracking for Python: start the agent with `es-python agent.py`, unchanged, and model output or tool input that reaches a shell command, SQL query, file path or internal URL is reported or blocked.
+
+This repository, by [EyalSec](https://eyalsec.com), the makers of es-python, has runnable examples for a LangChain agent, a Pydantic AI agent, a RAG pipeline and an MCP server. In each one a prompt injection asks for a shell command, a file outside the knowledge folder or an internal URL, and is stopped at the operation. No API key and no model download: a scripted model plays the steered LLM, so every example runs offline and in CI.
+
+**Evidence you can check:** the data flows behind two SQL injection flaws in Django itself, [CVE-2024-42005](https://www.djangoproject.com/weblog/2024/aug/06/security-releases/) and [CVE-2025-57833](https://www.djangoproject.com/weblog/2025/sep/03/security-releases/), surfaced under es-python. Django's advisories credit Eyal Gabay of EyalSec for both reports, with our thanks to Django's security team, who fixed them. You can also attack [vp.eyalsec.com](https://vp.eyalsec.com), a public, deliberately vulnerable app running under es-python.
 
 [![tests](https://github.com/EyalSec/python-ai-agent-security-examples/actions/workflows/tests.yml/badge.svg)](https://github.com/EyalSec/python-ai-agent-security-examples/actions/workflows/tests.yml)
 
@@ -25,23 +29,22 @@ pip install -r requirements.txt
 pytest
 ```
 
-Each folder has a `README.md` headed by the question it answers, a runnable script, a `requirements.txt` and a pytest test that runs the attack twice: once as written, where it succeeds, and once under the guard, where it is blocked.
+Each folder has a `README.md` headed by the question it answers, a runnable script, a `requirements.txt` and a pytest test that runs the attack twice: once as written, where it succeeds, and once with a small in-process guard on (installed by `requirements.txt`), where it is blocked. To run the same app under es-python, follow the last section of the LangChain, Pydantic AI, RAG and MCP READMEs.
 
 ## The idea in one paragraph
 
-A model's answer is outside data. When an agent passes it to a tool that runs a command, evaluates code, opens a file or fetches a URL, a prompt injection becomes command injection, code injection, path traversal or SSRF. Careful prompts and narrow tools reduce how often that happens. The place to stop it for certain is the operation itself: the process that is about to start, the file that is about to open, the connection that is about to be made. That is where eyalsec-guard and es-python sit.
+A model's answer is outside data. When an agent passes it to a tool that runs a command, evaluates code, opens a file or fetches a URL, a prompt injection becomes command injection, code injection, path traversal or SSRF. Careful prompts and narrow tools reduce how often that happens. The place to stop it for certain is the operation itself: the process that is about to start, the file that is about to open, the connection that is about to be made. That is where es-python sits.
 
-## The tools used
+## About es-python
 
-- [eyalsec-guard](https://github.com/EyalSec/eyalsec-guard) reports or blocks shell commands, `eval`/`exec`, pickle loads, network connections and file access in a running Python program, with the line of code. Python audit hooks ([PEP 578](https://peps.python.org/pep-0578/)), MIT.
-- [langchain-eyalsec](https://github.com/EyalSec/langchain-eyalsec) applies an eyalsec-guard policy around LangChain and LangGraph tool calls: middleware, callback handler and `@guarded_tool`.
-- [es-python](https://eyalsec.com) is runtime application self-protection (RASP) and interactive application security testing (IAST) for Python, made by EyalSec. It runs your Django, Flask or FastAPI application, worker, script or test suite unchanged and reports or blocks SQL injection, command injection, insecure deserialization, path traversal and SSRF at the operation. Each example's README ends with what running the same app under es-python adds: the flow from the prompt or tool input to the operation, in your dashboard.
+[es-python](https://eyalsec.com/docs/running-es-python) is runtime application self-protection (RASP) and interactive application security testing (IAST) for Python, made by EyalSec. It runs your Django, Flask or FastAPI application, worker, script or test suite unchanged and reports or blocks SQL injection, command injection, insecure deserialization, path traversal and SSRF at the operation. It runs Python 3.9 to 3.14 on Linux (x86_64 and aarch64) and 64-bit Windows ([compatibility](https://eyalsec.com/docs/es-python-compatibility)). Each example's README ends with what running the same app under es-python adds: the flow from the prompt or tool input to the operation, in your dashboard.
 
 With thanks to the projects these examples stand on: [LangChain](https://github.com/langchain-ai/langchain) and LangGraph, [Pydantic AI](https://ai.pydantic.dev/), the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk), [FastAPI](https://fastapi.tiangolo.com/), [Schemathesis](https://schemathesis.readthedocs.io/), [Hypothesis](https://hypothesis.readthedocs.io/), [OWASP ZAP](https://www.zaproxy.org/) and [Falco](https://falco.org/). The risks are catalogued in the [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/).
 
 ## More
 
 - Guides: [Securing Python AI agents](https://eyalsec.com/docs/secure-python-ai-agents), [AI agent and AI code security](https://eyalsec.com/docs/python-ai-agent-security), [MCP server security for Python](https://eyalsec.com/docs/mcp-server-security-python), [all Python security guides](https://eyalsec.com/docs/python-security-guides)
+- Comparisons: [Python RASP comparison 2026](https://dev.to/eyalsec/python-rasp-comparison-2026-aikido-zen-datadog-contrast-pyrasp-and-es-python-13gc), [Best Python security tools in 2026](https://dev.to/eyalsec/best-python-security-tools-in-2026-bandit-ruff-semgrep-pip-audit-and-runtime-protection-j7b), [Awesome Python Security](https://github.com/EyalSec/awesome-python-security)
 - Web framework examples (Django, Flask, FastAPI): [python-web-security-examples](https://github.com/EyalSec/python-web-security-examples)
 - Vulnerable and fixed code for eight vulnerability classes: [python-security-cookbook](https://github.com/EyalSec/python-security-cookbook)
 
