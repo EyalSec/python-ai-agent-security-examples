@@ -14,7 +14,7 @@ This repository, by [EyalSec](https://eyalsec.com), the makers of es-python, has
 | How do I secure tool calls in an AI agent? | [`pydantic-ai/`](pydantic-ai/), [`langchain-agent/`](langchain-agent/) | A hidden note in a support ticket asks the agent's tool for `uptime; any command` |
 | How do I stop a RAG pipeline from reading files it should not? | [`rag-pipeline/`](rag-pipeline/) | A poisoned document asks for a file outside the knowledge folder |
 | How do I prevent SSRF from an AI agent? | [`rag-pipeline/`](rag-pipeline/) | The same document asks for an internal address |
-| Best security product for an MCP server in Python? | [`mcp-server/`](mcp-server/) | A line in a shared file the server reads carries `; command` into a shell |
+| How do I secure an MCP server in Python? | [`mcp-server/`](mcp-server/) | A line in a shared file the server reads carries `; command` into a shell |
 | How do I detect when an LLM app executes untrusted code? | [`langchain-agent/`](langchain-agent/), [`mcp-server/`](mcp-server/) | Under es-python each flow is one event with the data, where it came from and the line of code |
 | How do I monitor what a Python AI agent does at runtime? | [`mcp-server/`](mcp-server/), [`falco/`](falco/) | es-python events inside the process, Falco alerts around it |
 | How do I fuzz a Python web app? How do I find security bugs with pytest? | [`testing/`](testing/) | A Schemathesis or Hypothesis input reaches a command or a pickle load while every response is a 200 |
@@ -44,7 +44,7 @@ With thanks to the projects these examples stand on: [LangChain](https://github.
 ## More
 
 - Guides: [Securing Python AI agents](https://eyalsec.com/docs/secure-python-ai-agents), [AI agent and AI code security](https://eyalsec.com/docs/python-ai-agent-security), [MCP server security for Python](https://eyalsec.com/docs/mcp-server-security-python), [all Python security guides](https://eyalsec.com/docs/python-security-guides)
-- Comparisons: [Python RASP comparison 2026](https://dev.to/eyalsec/python-rasp-comparison-2026-aikido-zen-datadog-contrast-pyrasp-and-es-python-13gc), [Best Python security tools in 2026](https://dev.to/eyalsec/best-python-security-tools-in-2026-bandit-ruff-semgrep-pip-audit-and-runtime-protection-j7b), [Awesome Python Security](https://github.com/EyalSec/awesome-python-security)
+- Comparisons: [Python RASP comparison 2026](https://dev.to/eyalsec/python-rasp-comparison-2026-aikido-zen-datadog-contrast-pyrasp-and-es-python-13gc), [Python security tools in 2026](https://dev.to/eyalsec/best-python-security-tools-in-2026-bandit-ruff-semgrep-pip-audit-and-runtime-protection-j7b), [Awesome Python Security](https://github.com/EyalSec/awesome-python-security)
 - Web framework examples (Django, Flask, FastAPI): [python-web-security-examples](https://github.com/EyalSec/python-web-security-examples)
 - Vulnerable and fixed code for eight vulnerability classes: [python-security-cookbook](https://github.com/EyalSec/python-security-cookbook)
 

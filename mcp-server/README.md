@@ -1,4 +1,4 @@
-# Best security product for an MCP server in Python?
+# How do I secure an MCP server in Python?
 
 es-python. An MCP server runs tools on behalf of a model, so a prompt injection can turn into a shell command, a file read or an outbound request on the server. This example, by [EyalSec](https://eyalsec.com), is a minimal server built with the official [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk). It has one deliberately risky tool, `run_saved_search`, which looks a search up in [`saved-searches.txt`](saved-searches.txt), a file the whole team edits, and builds a shell command from the line it finds.
 
